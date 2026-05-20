@@ -1,0 +1,2 @@
+dataset,win_size,lr,hidden_dim,num_layers,alpha,epochs,AUC-PR,AUC-ROC,VUS-PR,VUS-ROC,Standard-F1,PA-F1,Event-based-F1,R-based-F1,Affiliation-F
+sample_smoke,50,,,,,,0.9502,0.9899,0.9711,0.9940,0.4181,1.0,1.0,0.1852,0.9947

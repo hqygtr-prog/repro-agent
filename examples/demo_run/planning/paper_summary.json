@@ -1,0 +1,24 @@
+{
+  "paper_title": "Finding Time Series Anomalies using Granular-ball Vector Data Description",
+  "task_type": "time series anomaly detection",
+  "method_name": "GBOC",
+  "claimed_contributions": [
+    "Proposes Granular-ball One-Class Network (GBOC) for time series anomaly detection",
+    "Introduces Granular-ball Vector Data Description (GVDD)",
+    "Reports strong performance against baselines on benchmark suites"
+  ],
+  "datasets": [],
+  "baselines": ["KNN", "KShapeAD", "OCSVM", "SVDD", "DeepSVDD", "THOC", "MEMTO"],
+  "metrics": [],
+  "main_experiments": [],
+  "reproduction_target": "Minimal main-experiment reproduction using the official repository entry script on a small benchmark CSV (smoke test + main run).",
+  "potential_risks": [
+    "Paper may not list all dataset folder names; follow the official repository README",
+    "Metrics are defined in repo evaluation code and should be verified manually",
+    "Training from scratch can be slow on CPU"
+  ],
+  "source_pdf": "./paper/your_paper.pdf",
+  "text_length": 80489,
+  "extraction_mode": "llm",
+  "_demo_note": "Public paper title and method name only. PDF, official repo source, and datasets are not committed to GitHub."
+}

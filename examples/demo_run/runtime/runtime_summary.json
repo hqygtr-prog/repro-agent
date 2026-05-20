@@ -1,0 +1,13 @@
+{
+  "generated_at": "2026-05-20T12:43:26+00:00",
+  "workspace_path": "./workspaces/repro_project_YYYYMMDD_HHMMSS",
+  "dataset_path": "./datasets",
+  "smoke_test": { "total": 1, "passed": 1 },
+  "main_experiments": { "total": 1, "passed": 1 },
+  "script_generation": {
+    "execution_mode": "official_entry_wrapper",
+    "manual_check_required": false,
+    "manifest_path": "./workspaces/repro_project_YYYYMMDD_HHMMSS/generated_scripts/script_manifest.json"
+  },
+  "_demo_note": "Sanitized demo summary. Paths are relative placeholders."
+}

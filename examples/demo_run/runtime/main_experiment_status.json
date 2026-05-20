@@ -1,0 +1,17 @@
+{
+  "stage": "main_experiments",
+  "total": 1,
+  "passed": 1,
+  "results": [
+    {
+      "return_code": 0,
+      "duration_seconds": 606.2,
+      "status": "success",
+      "success": true,
+      "stage": "main_experiments",
+      "prepared_command": "python generated_scripts/run_official_main_wrapper.py --repo-root repo --dataset-path ./datasets --output-dir outputs --log-dir logs --seed 42",
+      "log_excerpt": "Official entry completed successfully."
+    }
+  ],
+  "_demo_note": "Slim status file without embedded full stdout."
+}

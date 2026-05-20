@@ -1,0 +1,29 @@
+{
+  "overall_status": "weakly_aligned",
+  "matched_items": [
+    "Method name matches a model module in the official repository",
+    "Repository provides a clear training/evaluation entry script",
+    "Baseline implementations appear to exist in utility/model modules"
+  ],
+  "mismatched_items": [
+    "Paper abstract may not specify exact dataset folder names used by the repo",
+    "Paper may not enumerate evaluation metrics implemented in code"
+  ],
+  "missing_items": [
+    "Dataset download instructions may be external to the paper text",
+    "Metric definitions may require reading evaluation code manually"
+  ],
+  "repo_as_reference_items": [
+    "Use the official repository README for dataset layout and CLI examples",
+    "Use main.py (or equivalent entry) as the primary reproduction entrypoint"
+  ],
+  "manual_check_required": [
+    "Confirm evaluation metrics in the repo match paper claims",
+    "Confirm baseline coverage against paper tables",
+    "Review config files for hyperparameters and data paths"
+  ],
+  "final_reproduction_policy": "Proceed with minimal reproduction using the official repo as the source of truth for datasets, commands, and metrics.",
+  "reproduction_target": "Run the official entry script on a minimal dataset subset and verify smoke + main experiment completion.",
+  "extraction_mode": "llm",
+  "_demo_note": "Sanitized demo artifact."
+}

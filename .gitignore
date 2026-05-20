@@ -1,0 +1,65 @@
+# --- Python ---
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+dist/
+build/
+
+# --- Secrets (never commit) ---
+.env
+.env.local
+.env.*.local
+!.env.example
+*.pem
+*.key
+secrets/
+
+# --- Virtual environments ---
+venv/
+.venv/
+repro_env/
+env/
+
+# --- User-provided private inputs (paper / repo / datasets) ---
+paper/*
+!paper/.gitkeep
+!paper/README.md
+repo/*
+!repo/.gitkeep
+!repo/README.md
+datasets/*
+!datasets/.gitkeep
+!datasets/README.md
+
+# Legacy local clone paths (keep outside standard layout)
+GBOC-main/
+*-main/
+*.pdf
+
+# --- Generated at runtime (recreated on each run) ---
+outputs/
+workspaces/
+logs/
+*.log
+!examples/demo_run/logs/*.log
+
+# --- Large model / checkpoint artifacts ---
+*.ckpt
+*.pth
+*.pt
+*.onnx
+*.safetensors
+
+# --- IDE / OS ---
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.cursor/
+
+# --- Temp ---
+*.tmp
+*.swp
+*~

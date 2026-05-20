@@ -1,0 +1,28 @@
+{
+  "repo_name": "official_repo",
+  "dependency_files": ["requirements.txt"],
+  "readme_files": ["Readme.md"],
+  "config_files": ["config.txt"],
+  "candidate_entry_scripts": ["main.py"],
+  "dataset_related_files": ["data_func.py", "utils/dataset.py"],
+  "model_related_files": ["model_wrapper.py", "utils/stat_models.py", "models/base.py"],
+  "train_eval_scripts": ["main.py"],
+  "likely_main_entry": "main.py",
+  "likely_training_commands": [
+    "python main.py --AD_Name ExampleMethod --filename sample_001",
+    "python main.py --AD_Name ExampleMethod --data_direc benchmark_subset --filename sample_001"
+  ],
+  "repo_risks": [
+    "Dataset files are not bundled; user must download and place them locally",
+    "Training/evaluation may be combined in a single entry script",
+    "No pretrained weights provided; training from scratch may be slow"
+  ],
+  "source_repo": "./repo/official_repo",
+  "scan_stats": {
+    "total_files": 45,
+    "total_dirs": 7,
+    "python_file_count": 36
+  },
+  "extraction_mode": "llm",
+  "_demo_note": "Sanitized demo artifact. Official repo source is not included in the repository."
+}

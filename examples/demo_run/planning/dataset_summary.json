@@ -1,0 +1,29 @@
+{
+  "dataset_path": "./datasets",
+  "dataset_name": "datasets",
+  "total_files": 1070,
+  "total_size_bytes": 2907447169,
+  "file_type_counts": {".csv": 1070},
+  "dataset_groups": [
+    {"group_name": "benchmark_univariate", "file_count": 450},
+    {"group_name": "benchmark_multivariate", "file_count": 620}
+  ],
+  "recommended_smoke_test_file": {
+    "file_name": "sample_smoke.csv",
+    "relative_path": "benchmark_univariate/sample_smoke.csv",
+    "num_rows": 1424,
+    "num_columns": 2,
+    "column_names": ["Data", "Label"],
+    "size_bytes": 9467
+  },
+  "scanned_files": [
+    {
+      "file_name": "sample_smoke.csv",
+      "relative_path": "benchmark_univariate/sample_smoke.csv",
+      "extension": ".csv",
+      "size_bytes": 9467
+    }
+  ],
+  "csv_summaries": [],
+  "_demo_note": "Sanitized demo artifact with minimal file listing. Full dataset is not included."
+}

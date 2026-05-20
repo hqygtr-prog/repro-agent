@@ -1,0 +1,17 @@
+{
+  "stage": "smoke_test",
+  "total": 1,
+  "passed": 1,
+  "results": [
+    {
+      "return_code": 0,
+      "duration_seconds": 516.8,
+      "status": "success",
+      "success": true,
+      "stage": "smoke_test",
+      "prepared_command": "python generated_scripts/run_official_smoke_wrapper.py --repo-root repo --dataset-path ./datasets --output-dir outputs --log-dir logs --seed 42",
+      "log_excerpt": "Official entry completed successfully."
+    }
+  ],
+  "_demo_note": "Slim status file without embedded full stdout."
+}

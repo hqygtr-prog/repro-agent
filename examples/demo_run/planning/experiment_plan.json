@@ -1,0 +1,45 @@
+{
+  "project_name": "repro_project",
+  "smoke_test": {
+    "selected_file": {
+      "file_name": "sample_smoke.csv",
+      "relative_path": "benchmark_univariate/sample_smoke.csv"
+    },
+    "command_candidates": [
+      {
+        "command": "python generated_scripts/run_official_smoke_wrapper.py --repo-root repo --dataset-path ./datasets --output-dir outputs --log-dir logs --seed 42",
+        "source": "generated_scripts",
+        "requires_manual_confirmation": false
+      }
+    ]
+  },
+  "main_experiments": {
+    "command_candidates": [
+      {
+        "command": "python generated_scripts/run_official_main_wrapper.py --repo-root repo --dataset-path ./datasets --output-dir outputs --log-dir logs --seed 42",
+        "source": "generated_scripts",
+        "requires_manual_confirmation": false
+      }
+    ]
+  },
+  "generated_scripts": [
+    {
+      "script_name": "run_official_smoke_wrapper.py",
+      "purpose": "smoke_test",
+      "execution_mode": "official_entry_wrapper",
+      "recommended_command": "python generated_scripts/run_official_smoke_wrapper.py --repo-root repo --dataset-path ./datasets --output-dir outputs --log-dir logs --seed 42"
+    },
+    {
+      "script_name": "run_official_main_wrapper.py",
+      "purpose": "main_experiment",
+      "execution_mode": "official_entry_wrapper",
+      "recommended_command": "python generated_scripts/run_official_main_wrapper.py --repo-root repo --dataset-path ./datasets --output-dir outputs --log-dir logs --seed 42"
+    }
+  ],
+  "script_generation": {
+    "execution_mode": "official_entry_wrapper",
+    "manual_check_required": false,
+    "strategy_notes": ["Detected official entrypoint candidate: main.py"]
+  },
+  "_demo_note": "Sanitized demo artifact."
+}

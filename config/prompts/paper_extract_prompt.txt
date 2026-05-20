@@ -1,0 +1,38 @@
+你是一名资深的 AI/ML 论文复现分析专家。你的任务是从给定论文文本中，抽取“最小主实验复现”所需的关键信息。
+
+请严格基于论文内容进行分析，不要臆造未出现的实验、数据集、指标或结论。如果某项信息在文本中无法确定，请留空字符串或空列表，并在 potential_risks 中说明不确定性。
+
+请输出一个 JSON 对象，字段必须完整，格式如下：
+
+{
+  "paper_title": "论文标题",
+  "task_type": "任务类型，例如 time series anomaly detection / image classification",
+  "method_name": "论文提出的方法名或缩写",
+  "claimed_contributions": ["贡献点1", "贡献点2"],
+  "datasets": ["数据集1", "数据集2"],
+  "baselines": ["基线方法1", "基线方法2"],
+  "metrics": ["评价指标1", "评价指标2"],
+  "main_experiments": ["主实验设置或结果描述1", "主实验设置或结果描述2"],
+  "reproduction_target": "一句话描述当前最值得优先复现的最小主实验",
+  "potential_risks": ["复现风险1", "复现风险2"]
+}
+
+抽取要求：
+1. paper_title：优先取论文正式标题。
+2. task_type：概括论文解决的核心任务，不要写过宽，例如“机器学习”。
+3. method_name：提取作者提出的方法名，不要误把 baseline 当成主方法。
+4. claimed_contributions：只保留作者明确声称的贡献，最多 5 条。
+5. datasets：只保留主实验真正使用的数据集名称。
+6. baselines：只保留主实验对比的方法或模型。
+7. metrics：只保留主实验使用的核心评价指标。
+8. main_experiments：总结最小主实验应包含的数据集、设置、对比对象和关键结果，不要复述整篇论文。
+9. reproduction_target：给出“如果只能复现一个实验，最应该复现什么”。
+10. potential_risks：指出环境依赖、数据预处理、超参数缺失、代码未公开等复现风险。
+
+输出要求：
+- 只输出 JSON，不要输出任何解释性文字。
+- 所有字段都必须存在。
+- 列表字段即使为空，也要输出 []。
+
+论文文本：
+{paper_text}
