@@ -19,6 +19,7 @@ from agents.runtime_agent import RuntimeAgent
 from config.llm_client import get_llm_client
 from config.logger import log_phase, reset_runtime_log_session
 from config.settings import Settings, get_settings
+from tools.path_utils import normalize_user_path
 from tools.pdf_reader import PDFReader
 
 
@@ -124,11 +125,16 @@ class ReproductionPipeline:
         settings: Optional[Settings] = None,
     ) -> None:
         self.settings = settings or get_settings()
+        base_dir = self.settings.project_root
         self.ctx = PipelineContext(
             project_name=project_name.strip() or "repro_project",
-            paper_pdf_path=paper_pdf_path.strip(),
-            local_repo_path=local_repo_path.strip(),
-            local_dataset_path=local_dataset_path.strip(),
+            paper_pdf_path=str(normalize_user_path(paper_pdf_path, base_dir=base_dir)),
+            local_repo_path=str(normalize_user_path(local_repo_path, base_dir=base_dir)),
+            local_dataset_path=(
+                str(normalize_user_path(local_dataset_path, base_dir=base_dir))
+                if local_dataset_path.strip()
+                else ""
+            ),
             settings=self.settings,
         )
         self._agent_kwargs = {

@@ -1,4 +1,4 @@
-"""ReproAgent Streamlit 入口。"""
+"""ReproAgent Streamlit 入口,agent启动指令:streamlit run app.py"""
 
 from __future__ import annotations
 
@@ -32,10 +32,16 @@ from config.logger import (
 from config.settings import get_settings
 from config.llm_client import describe_llm_status, get_llm_client
 from tools.command_runner import CommandRunner, CommandWorkdirError
+from tools.path_utils import normalize_user_path
 from tools.result_parser import ResultPathNotFoundError, ResultParser
 from tools.dataset_scanner import DatasetPathNotFoundError, DatasetScanner
 from tools.pdf_reader import PDFInvalidFormatError, PDFPathNotFoundError, PDFReadError, PDFReader
 from tools.repo_scanner import RepoPathNotFoundError, RepoScanner
+
+
+def _path_base() -> Path:
+    """相对路径解析基准目录（项目根）。"""
+    return get_settings().project_root
 
 
 def validate_paper_path(paper_pdf_path: str) -> list[str]:
@@ -45,13 +51,13 @@ def validate_paper_path(paper_pdf_path: str) -> list[str]:
         errors.append("请填写 paper_pdf_path。")
         return errors
 
-    pdf_path = Path(paper_pdf_path)
+    pdf_path = normalize_user_path(paper_pdf_path, base_dir=_path_base())
     if not pdf_path.exists():
-        errors.append(f"论文 PDF 不存在: {paper_pdf_path}")
+        errors.append(f"论文 PDF 不存在: {pdf_path}")
     elif not pdf_path.is_file():
-        errors.append(f"路径不是文件: {paper_pdf_path}")
+        errors.append(f"路径不是文件: {pdf_path}")
     elif pdf_path.suffix.lower() != ".pdf":
-        errors.append(f"文件不是 PDF: {paper_pdf_path}")
+        errors.append(f"文件不是 PDF: {pdf_path}")
 
     return errors
 
@@ -63,11 +69,11 @@ def validate_dataset_path(dataset_path: str) -> list[str]:
         errors.append("请填写 dataset_path。")
         return errors
 
-    path = Path(dataset_path)
+    path = normalize_user_path(dataset_path, base_dir=_path_base())
     if not path.exists():
-        errors.append(f"数据集目录不存在: {dataset_path}")
+        errors.append(f"数据集目录不存在: {path}")
     elif not path.is_dir():
-        errors.append(f"路径不是目录: {dataset_path}")
+        errors.append(f"路径不是目录: {path}")
 
     return errors
 
@@ -98,7 +104,7 @@ def run_dataset_selection(
         consistency_report = ConsistencyAgent(**build_agent_kwargs(settings)).load_json(consistency_report_path)
 
     return agent.process_dataset_selection(
-        dataset_path=dataset_path,
+        dataset_path=str(normalize_user_path(dataset_path, base_dir=_path_base())),
         paper_summary=paper_summary,
         consistency_report=consistency_report,
         output_dir=settings.experiment_plans_dir,
@@ -113,11 +119,11 @@ def validate_repo_path(repo_path: str) -> list[str]:
         errors.append("请填写 repo_path。")
         return errors
 
-    path = Path(repo_path)
+    path = normalize_user_path(repo_path, base_dir=_path_base())
     if not path.exists():
-        errors.append(f"代码仓库不存在: {repo_path}")
+        errors.append(f"代码仓库不存在: {path}")
     elif not path.is_dir():
-        errors.append(f"路径不是目录: {repo_path}")
+        errors.append(f"路径不是目录: {path}")
 
     return errors
 
@@ -126,15 +132,16 @@ def run_paper_parsing(paper_pdf_path: str) -> dict:
     """执行论文 PDF 解析闭环。"""
     settings = get_settings()
     agent = PaperAgent(**build_agent_kwargs(settings))
+    resolved_pdf_path = normalize_user_path(paper_pdf_path, base_dir=_path_base())
 
     result = agent.process_pdf(
-        pdf_path=paper_pdf_path,
+        pdf_path=str(resolved_pdf_path),
         output_dir=settings.paper_summary_dir,
         preview_chars=3000,
     )
 
     raw_text_path = settings.paper_summary_dir / "paper_raw_text.txt"
-    PDFReader(paper_pdf_path).save_raw_text(raw_text_path)
+    PDFReader(resolved_pdf_path).save_raw_text(raw_text_path)
 
     return {
         "preview": result["preview"],
@@ -149,8 +156,9 @@ def run_repo_analysis(repo_path: str) -> dict:
     """执行仓库静态扫描与分析。"""
     settings = get_settings()
     agent = RepoAgent(**build_agent_kwargs(settings))
+    resolved_repo_path = normalize_user_path(repo_path, base_dir=_path_base())
     result = agent.process_repo(
-        repo_path=repo_path,
+        repo_path=str(resolved_repo_path),
         output_dir=settings.repo_summary_dir,
         max_depth=4,
     )
@@ -160,7 +168,7 @@ def run_repo_analysis(repo_path: str) -> dict:
 def resolve_json_path(user_path: str, default_path: Path) -> Path:
     """解析用户指定 JSON 路径，为空时使用默认路径。"""
     if user_path.strip():
-        return Path(user_path.strip())
+        return normalize_user_path(user_path, base_dir=_path_base())
     return default_path
 
 
@@ -252,9 +260,9 @@ def validate_result_path(result_path: str) -> list[str]:
         errors.append("请填写 result_path。")
         return errors
 
-    path = Path(result_path)
+    path = normalize_user_path(result_path, base_dir=_path_base())
     if not path.exists():
-        errors.append(f"结果路径不存在: {result_path}")
+        errors.append(f"结果路径不存在: {path}")
 
     return errors
 
@@ -270,8 +278,9 @@ def run_report_generation(
     """生成复现实验报告。"""
     settings = get_settings()
     agent = ReportAgent(**build_agent_kwargs(settings))
+    resolved_result_path = normalize_user_path(result_path, base_dir=_path_base())
     return agent.process_report(
-        result_path=result_path,
+        result_path=str(resolved_result_path),
         paper_summary_path=paper_summary_path,
         repo_analysis_path=repo_analysis_path,
         consistency_report_path=consistency_report_path,
@@ -288,7 +297,8 @@ def run_selected_command(
 ) -> dict:
     """安全执行用户选择的命令并生成日志诊断。"""
     settings = get_settings()
-    runner = CommandRunner(work_dir=repo_path, timeout=300)
+    resolved_repo_path = str(normalize_user_path(repo_path, base_dir=_path_base()))
+    runner = CommandRunner(work_dir=resolved_repo_path, timeout=300)
     safe, reason = runner.is_safe_command(command)
 
     if not safe:
@@ -353,7 +363,7 @@ def resolve_artifact_path(key: str, default_path: Path) -> str:
     """优先使用 pipeline 产物路径，否则回退到默认 outputs 路径（相对路径）。"""
     artifacts = get_pipeline_artifacts()
     artifact_value = artifacts.get(key, "")
-    if artifact_value and Path(artifact_value).exists():
+    if artifact_value and normalize_user_path(artifact_value, base_dir=get_settings().project_root).exists():
         return to_project_relative(artifact_value)
     if default_path.is_file():
         return to_project_relative(default_path)
@@ -436,6 +446,7 @@ def render_reproduction_pipeline() -> None:
     st.info(
         "填写四个本地路径后，一键串联 Planning 与 Workspace Runtime。"
         "中间 JSON 会自动传递给下一步，无需手动复制路径。"
+        "支持相对路径、绝对路径，以及 Windows「复制为路径」带引号的形式。"
     )
 
     artifacts = get_pipeline_artifacts()
@@ -449,20 +460,20 @@ def render_reproduction_pipeline() -> None:
         paper_pdf_path = st.text_input(
             "paper_pdf_path",
             value=artifacts.get("paper_pdf_path", ""),
-            placeholder="例如: ./paper/your_paper.pdf",
+            placeholder="相对或绝对路径，如 ./paper/your_paper.pdf",
             key="pipeline_paper_pdf_path",
         )
     with col2:
         local_repo_path = st.text_input(
             "local_repo_path",
             value=artifacts.get("local_repo_path", ""),
-            placeholder="例如: ./repo/official_repo",
+            placeholder="相对或绝对路径，如 ./repo/official_repo 或 C:/path/to/repo",
             key="pipeline_local_repo_path",
         )
         local_dataset_path = st.text_input(
             "local_dataset_path",
             value=artifacts.get("local_dataset_path", ""),
-            placeholder="例如: ./datasets",
+            placeholder="相对或绝对路径，如 ./datasets",
             key="pipeline_local_dataset_path",
         )
 
@@ -599,31 +610,31 @@ def render_runtime_workflow() -> None:
     local_repo_path = st.text_input(
         "local_repo_path",
         value=artifacts.get("local_repo_path", ""),
-        placeholder="例如: ./repo/official_repo",
+        placeholder="相对或绝对路径，如 ./repo/official_repo 或 C:/path/to/repo",
         key="runtime_repo_path",
     )
     local_dataset_path = st.text_input(
         "local_dataset_path",
         value=artifacts.get("local_dataset_path", ""),
-        placeholder="例如: ./datasets",
+        placeholder="相对或绝对路径，如 ./datasets",
         key="runtime_dataset_path",
     )
     experiment_plan_path = st.text_input(
         "experiment_plan_path",
         value=resolve_artifact_path("experiment_plan_path", default_plan),
-        placeholder="例如: ./outputs/experiment_plans/experiment_plan.json",
+        placeholder="相对或绝对路径，如 ./outputs/experiment_plans/experiment_plan.json",
         key="runtime_experiment_plan_path",
     )
     repo_analysis_path = st.text_input(
         "repo_analysis_path",
         value=resolve_artifact_path("repo_analysis_path", default_repo_analysis),
-        placeholder="例如: ./outputs/repo_summary/repo_analysis.json",
+        placeholder="相对或绝对路径，如 ./outputs/repo_summary/repo_analysis.json",
         key="runtime_repo_analysis_path",
     )
     dataset_summary_path = st.text_input(
         "dataset_summary_path",
         value=resolve_artifact_path("dataset_summary_path", default_dataset_summary),
-        placeholder="例如: ./outputs/experiment_plans/dataset_summary.json",
+        placeholder="相对或绝对路径，如 ./outputs/experiment_plans/dataset_summary.json",
         key="runtime_dataset_summary_path",
     )
 
@@ -633,7 +644,7 @@ def render_runtime_workflow() -> None:
     existing_workspace_path = st.text_input(
         "existing_workspace_path",
         value=default_existing_workspace,
-        placeholder="例如: ./workspaces/repro_project_YYYYMMDD_HHMMSS",
+        placeholder="相对或绝对路径，如 ./workspaces/repro_project_YYYYMMDD_HHMMSS",
         help="继续已有 workspace 时填写目录路径，然后点 Load Workspace。不要填到 project_name。",
         key="runtime_existing_workspace_path",
     )
@@ -671,23 +682,33 @@ def render_runtime_workflow() -> None:
     if load_clicked:
         if not existing_workspace_path.strip():
             st.error("请填写 existing_workspace_path。")
-        elif not Path(existing_workspace_path.strip()).is_dir():
-            st.error(f"Workspace 目录不存在: {existing_workspace_path}")
         else:
-            with st.spinner("正在加载已有 workspace..."):
-                try:
-                    result = runtime_agent.load_workspace(existing_workspace_path.strip())
-                    if experiment_plan_path.strip():
-                        runtime_agent.load_experiment_plan(experiment_plan_path)
-                    if repo_analysis_path.strip():
-                        runtime_agent.load_repo_analysis(repo_analysis_path)
-                    if dataset_summary_path.strip():
-                        runtime_agent.load_dataset_summary(dataset_summary_path)
-                except Exception as exc:
-                    st.exception(exc)
-                else:
-                    st.success("Workspace 已加载。")
-                    st.json(result)
+            resolved_workspace = normalize_user_path(
+                existing_workspace_path, base_dir=_path_base()
+            )
+            if not resolved_workspace.is_dir():
+                st.error(f"Workspace 目录不存在: {resolved_workspace}")
+            else:
+                with st.spinner("正在加载已有 workspace..."):
+                    try:
+                        result = runtime_agent.load_workspace(resolved_workspace)
+                        if experiment_plan_path.strip():
+                            runtime_agent.load_experiment_plan(
+                                resolve_json_path(experiment_plan_path, default_plan)
+                            )
+                        if repo_analysis_path.strip():
+                            runtime_agent.load_repo_analysis(
+                                resolve_json_path(repo_analysis_path, default_repo_analysis)
+                            )
+                        if dataset_summary_path.strip():
+                            runtime_agent.load_dataset_summary(
+                                resolve_json_path(dataset_summary_path, default_dataset_summary)
+                            )
+                    except Exception as exc:
+                        st.exception(exc)
+                    else:
+                        st.success("Workspace 已加载。")
+                        st.json(result)
 
     if create_clicked:
         repo_errors = validate_repo_path(local_repo_path)
@@ -702,19 +723,31 @@ def render_runtime_workflow() -> None:
                 for err in dataset_errors:
                     st.error(err)
             else:
+                resolved_repo_path = normalize_user_path(local_repo_path, base_dir=_path_base())
+                resolved_dataset_path = (
+                    normalize_user_path(local_dataset_path, base_dir=_path_base())
+                    if local_dataset_path.strip()
+                    else None
+                )
                 with st.spinner("正在创建 workspace 并复制 repo..."):
                     try:
                         result = runtime_agent.prepare_workspace(
                             project_name=project_name,
-                            repo_path=local_repo_path,
-                            dataset_path=local_dataset_path or None,
+                            repo_path=resolved_repo_path,
+                            dataset_path=resolved_dataset_path,
                         )
                         if experiment_plan_path.strip():
-                            runtime_agent.load_experiment_plan(experiment_plan_path)
+                            runtime_agent.load_experiment_plan(
+                                resolve_json_path(experiment_plan_path, default_plan)
+                            )
                         if repo_analysis_path.strip():
-                            runtime_agent.load_repo_analysis(repo_analysis_path)
+                            runtime_agent.load_repo_analysis(
+                                resolve_json_path(repo_analysis_path, default_repo_analysis)
+                            )
                         if dataset_summary_path.strip():
-                            runtime_agent.load_dataset_summary(dataset_summary_path)
+                            runtime_agent.load_dataset_summary(
+                                resolve_json_path(dataset_summary_path, default_dataset_summary)
+                            )
                     except Exception as exc:
                         st.exception(exc)
                     else:
@@ -764,11 +797,17 @@ def render_runtime_workflow() -> None:
         else:
             with st.spinner("正在生成 workspace/generated_scripts/ 下的执行脚本..."):
                 try:
-                    runtime_agent.load_repo_analysis(repo_analysis_path)
+                    runtime_agent.load_repo_analysis(
+                        resolve_json_path(repo_analysis_path, default_repo_analysis)
+                    )
                     if dataset_summary_path.strip():
-                        runtime_agent.load_dataset_summary(dataset_summary_path)
+                        runtime_agent.load_dataset_summary(
+                            resolve_json_path(dataset_summary_path, default_dataset_summary)
+                        )
                     if experiment_plan_path.strip():
-                        runtime_agent.load_experiment_plan(experiment_plan_path)
+                        runtime_agent.load_experiment_plan(
+                            resolve_json_path(experiment_plan_path, default_plan)
+                        )
                     build_result = runtime_agent.generate_scripts()
                     runtime_agent.save_runtime_summary()
                 except Exception as exc:
@@ -787,7 +826,9 @@ def render_runtime_workflow() -> None:
             st.error("请填写 experiment_plan_path。")
         else:
             with st.spinner("正在执行 smoke test..."):
-                runtime_agent.load_experiment_plan(experiment_plan_path)
+                runtime_agent.load_experiment_plan(
+                    resolve_json_path(experiment_plan_path, default_plan)
+                )
                 summary = runtime_agent.run_smoke_test()
                 runtime_agent.save_runtime_summary()
                 if summary.get("passed", 0) > 0:
@@ -806,7 +847,9 @@ def render_runtime_workflow() -> None:
             st.error("请填写 experiment_plan_path。")
         else:
             with st.spinner("正在执行 main experiments..."):
-                runtime_agent.load_experiment_plan(experiment_plan_path)
+                runtime_agent.load_experiment_plan(
+                    resolve_json_path(experiment_plan_path, default_plan)
+                )
                 summary = runtime_agent.run_main_experiments()
                 runtime_agent.save_runtime_summary()
                 if summary.get("passed", 0) > 0:
@@ -915,7 +958,9 @@ def render_command_debug_tools() -> None:
 
     experiment_plan: dict = {}
     plan_commands: list[dict[str, str]] = []
-    if default_experiment_plan_json.is_file() or Path(exec_plan_json_path).is_file():
+    if default_experiment_plan_json.is_file() or normalize_user_path(
+        exec_plan_json_path, base_dir=_path_base()
+    ).is_file():
         try:
             plan_path = resolve_json_path(exec_plan_json_path, default_experiment_plan_json)
             if plan_path.is_file():
@@ -1034,7 +1079,7 @@ def render_planning_workflow() -> None:
 
     paper_pdf_path = st.text_input(
         "paper_pdf_path",
-        placeholder="例如: ./paper/your_paper.pdf",
+        placeholder="相对或绝对路径，如 ./paper/your_paper.pdf",
         key="paper_pdf_path",
     )
     parse_clicked = st.button("Parse Paper", type="primary", use_container_width=True)
@@ -1076,7 +1121,7 @@ def render_planning_workflow() -> None:
 
     repo_path = st.text_input(
         "repo_path",
-        placeholder="例如: ./repo/official_repo",
+        placeholder="相对或绝对路径，如 ./repo/official_repo 或 C:/path/to/repo",
         key="repo_path",
     )
     scan_clicked = st.button("Scan Repo", type="primary", use_container_width=True)
@@ -1239,7 +1284,7 @@ def render_planning_workflow() -> None:
 
     dataset_path = st.text_input(
         "dataset_path",
-        placeholder="例如: ./datasets 或 ./datasets/benchmark_subset",
+        placeholder="相对或绝对路径，如 ./datasets 或 ./datasets/benchmark_subset",
         key="dataset_path",
     )
     use_prior_outputs = st.checkbox(
@@ -1440,7 +1485,7 @@ def render_planning_workflow() -> None:
     result_path = st.text_input(
         "result_path",
         value=str(settings.logs_dir),
-        placeholder="例如: ./outputs/logs 或 ./workspaces/<project>/repo/eval",
+        placeholder="相对或绝对路径，如 ./outputs/logs 或 ./workspaces/<project>/repo/eval",
         key="result_path",
     )
     use_report_context = st.checkbox(
