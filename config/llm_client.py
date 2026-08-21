@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import time
 import urllib.error
 import urllib.request
@@ -39,26 +40,45 @@ class LLMClient:
         prompt_chars = len(prompt)
         log_phase("LLM", "RUNNING", f"provider={provider} model={model} prompt_chars={prompt_chars}")
         started = time.perf_counter()
-        try:
-            if provider == "anthropic":
-                response = self._invoke_anthropic(prompt)
-            else:
-                response = self._invoke_openai_compatible(prompt)
-        except Exception as exc:
-            elapsed = time.perf_counter() - started
-            log_phase(
-                "LLM",
-                "FAILED",
-                f"provider={provider} model={model} duration={elapsed:.2f}s error={exc}",
-            )
-            raise
-        elapsed = time.perf_counter() - started
-        log_phase(
-            "LLM",
-            "SUCCESS",
-            f"provider={provider} model={model} duration={elapsed:.2f}s response_chars={len(response)}",
-        )
-        return response
+
+        attempts = max(1, self.settings.llm_retry_count)
+        last_error: Exception | None = None
+        for attempt in range(1, attempts + 1):
+            try:
+                if provider == "anthropic":
+                    response = self._invoke_anthropic(prompt)
+                else:
+                    response = self._invoke_openai_compatible(prompt)
+                elapsed = time.perf_counter() - started
+                log_phase(
+                    "LLM",
+                    "SUCCESS",
+                    f"provider={provider} model={model} duration={elapsed:.2f}s "
+                    f"response_chars={len(response)} attempt={attempt}/{attempts}",
+                )
+                return response
+            except Exception as exc:
+                last_error = exc
+                elapsed = time.perf_counter() - started
+                if attempt < attempts:
+                    log_phase(
+                        "LLM",
+                        "WARNING",
+                        f"provider={provider} model={model} attempt={attempt}/{attempts} "
+                        f"duration={elapsed:.2f}s error={exc}; retrying",
+                    )
+                    time.sleep(min(2 * attempt, 5))
+                    continue
+                log_phase(
+                    "LLM",
+                    "FAILED",
+                    f"provider={provider} model={model} duration={elapsed:.2f}s error={exc}",
+                )
+                raise
+
+        if last_error:
+            raise last_error
+        raise LLMClientError("LLM invoke failed without a captured error.")
 
     def chat(self, prompt: str) -> str:
         return self.invoke(prompt)
@@ -78,7 +98,7 @@ class LLMClient:
         payload = {
             "model": self.settings.model_name,
             "messages": [{"role": "user", "content": prompt}],
-            "max_tokens": self.settings.max_tokens,
+            "max_tokens": self.settings.effective_max_tokens(),
             "temperature": self.settings.temperature,
         }
         headers = {"Content-Type": "application/json"}
@@ -90,7 +110,20 @@ class LLMClient:
         choices = response_data.get("choices") or []
         if not choices:
             raise LLMClientError(f"LLM response missing choices: {self._safe_response_preview(response_data)}")
-        message = choices[0].get("message") or {}
+        choice = choices[0]
+        message = choice.get("message") or {}
+        content = self._extract_message_text(message)
+        if not content.strip():
+            finish_reason = choice.get("finish_reason", "unknown")
+            raise LLMClientError(
+                f"LLM returned empty content (finish_reason={finish_reason}). "
+                f"Preview: {self._safe_response_preview(response_data)}"
+            )
+        return content
+
+    @staticmethod
+    def _extract_message_text(message: dict[str, Any]) -> str:
+        """从 OpenAI-compatible message 提取文本，兼容 reasoning 模型。"""
         content = message.get("content", "")
         if isinstance(content, list):
             text_parts = [
@@ -99,9 +132,18 @@ class LLMClient:
                 if isinstance(part, dict) and part.get("type") == "text"
             ]
             content = "\n".join(text_parts)
-        if not str(content).strip():
-            raise LLMClientError("LLM returned empty content.")
-        return str(content)
+        content = str(content).strip()
+        if content:
+            return content
+
+        reasoning = str(message.get("reasoning_content", "")).strip()
+        if not reasoning:
+            return ""
+
+        json_match = re.search(r"\{.*\}", reasoning, flags=re.DOTALL)
+        if json_match:
+            return json_match.group(0).strip()
+        return reasoning
 
     def _invoke_anthropic(self, prompt: str) -> str:
         base_url = self._normalize_base_url(self.settings.llm_base_url or "https://api.anthropic.com")

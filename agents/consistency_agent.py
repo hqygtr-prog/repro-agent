@@ -102,15 +102,18 @@ class ConsistencyAgent:
         若提供 llm_client，则优先调用 LLM；否则使用规则检查。
         """
         if self.llm_client is not None:
-            prompt = self.build_prompt(paper_summary, repo_analysis)
-            llm_result = self._extract_with_llm(prompt)
-            if llm_result:
-                normalized = self._normalize_report(llm_result)
-                normalized["overall_status"] = self.classify_consistency_level(normalized)
-                normalized["dimension_checks"] = self._build_dimension_checks(
-                    paper_summary, repo_analysis, normalized
-                )
-                return normalized
+            try:
+                prompt = self.build_prompt(paper_summary, repo_analysis)
+                llm_result = self._extract_with_llm(prompt)
+                if llm_result:
+                    normalized = self._normalize_report(llm_result)
+                    normalized["overall_status"] = self.classify_consistency_level(normalized)
+                    normalized["dimension_checks"] = self._build_dimension_checks(
+                        paper_summary, repo_analysis, normalized
+                    )
+                    return normalized
+            except Exception:
+                pass
 
         return self._check_with_rules(paper_summary, repo_analysis)
 

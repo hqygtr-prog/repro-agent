@@ -192,7 +192,7 @@ class DatasetScanner:
             "selection_reason": self._build_selection_reason(best_summary),
         }
 
-    def build_summary(self, max_csv_files: int = 20) -> dict[str, Any]:
+    def build_summary(self, max_csv_files: int = 20, max_listed_files: int | None = None) -> dict[str, Any]:
         """构建完整数据集摘要。"""
         files = self.scan_dataset_files()
         csv_summaries = self.summarize_csv_files(max_files=max_csv_files)
@@ -205,7 +205,11 @@ class DatasetScanner:
             extension_counts[record.extension] += 1
             total_size_bytes += record.size_bytes
 
-        return {
+        listed_limit = max_listed_files if max_listed_files is not None else len(files)
+        listed_limit = max(0, listed_limit)
+        listed_records = files[:listed_limit] if listed_limit else []
+
+        summary: dict[str, Any] = {
             "dataset_path": str(self.dataset_path),
             "dataset_name": self.dataset_path.name,
             "total_files": len(files),
@@ -218,7 +222,7 @@ class DatasetScanner:
                     "extension": record.extension,
                     "size_bytes": record.size_bytes,
                 }
-                for record in files
+                for record in listed_records
             ],
             "csv_summaries": [
                 {
@@ -236,12 +240,28 @@ class DatasetScanner:
             "dataset_groups": groups,
             "recommended_smoke_test_file": smoke_test_file,
         }
+        if len(files) > len(listed_records):
+            summary["scanned_files_truncated"] = True
+            summary["scanned_files_total"] = len(files)
+            summary["scanned_files_note"] = (
+                f"Only first {len(listed_records)} of {len(files)} files are listed. "
+                "See total_files and dataset_groups for full coverage."
+            )
+        return summary
 
-    def save_dataset_summary(self, output_dir: str | Path, max_csv_files: int = 20) -> Path:
+    def save_dataset_summary(
+        self,
+        output_dir: str | Path,
+        max_csv_files: int = 20,
+        max_listed_files: int | None = None,
+    ) -> Path:
         """保存 dataset_summary.json。"""
         output_directory = Path(output_dir)
         output_directory.mkdir(parents=True, exist_ok=True)
-        summary = self.build_summary(max_csv_files=max_csv_files)
+        summary = self.build_summary(
+            max_csv_files=max_csv_files,
+            max_listed_files=max_listed_files,
+        )
         output_path = output_directory / "dataset_summary.json"
         output_path.write_text(
             json.dumps(summary, ensure_ascii=False, indent=2),

@@ -9,8 +9,16 @@ from pathlib import Path
 from typing import Any, Optional
 
 from config.settings import Settings, get_settings
+from config.logger import log_phase
 from tools.command_runner import CommandResult, CommandRunner
 from tools.dataset_scanner import DatasetScanner
+from tools.llm_context import (
+    build_llm_json_block,
+    compact_dataset_summary_for_llm,
+    compact_paper_summary_for_llm,
+    compact_repo_analysis_for_llm,
+    truncate_prompt_text,
+)
 from tools.script_builder import ScriptBuilder, decide_execution_strategy
 
 
@@ -372,11 +380,22 @@ class ExperimentAgent:
     def build_experiment_plan(self, context: dict[str, Any]) -> dict[str, Any]:
         """基于上下文生成完整 experiment_plan.json 结构。"""
         if self.llm_client is not None:
-            llm_plan = self._build_plan_with_llm(context)
-            if llm_plan:
-                return self._normalize_experiment_plan(llm_plan, context)
+            try:
+                llm_plan = self._build_plan_with_llm(context)
+                if llm_plan:
+                    normalized = self._normalize_experiment_plan(llm_plan, context)
+                    normalized["plan_generation_mode"] = "llm"
+                    return normalized
+            except Exception as exc:
+                log_phase(
+                    "Generate Experiment Plan",
+                    "WARNING",
+                    f"LLM plan failed, falling back to rule-based mode: {exc}",
+                )
 
-        return self._build_plan_with_rules(context)
+        plan = self._build_plan_with_rules(context)
+        plan["plan_generation_mode"] = "rule_based"
+        return plan
 
     def save_experiment_plan(
         self,
@@ -414,7 +433,7 @@ class ExperimentAgent:
             "consistency_report": str(Path(consistency_report_path)),
             "dataset_summary": str(Path(dataset_summary_path)),
         }
-        plan["extraction_mode"] = "llm" if self.llm_client else "rule_based"
+        plan["extraction_mode"] = plan.get("plan_generation_mode", "rule_based")
 
         target_dir = Path(output_dir) if output_dir else self.settings.experiment_plans_dir
         output_path = self.save_experiment_plan(plan, target_dir)
@@ -548,6 +567,7 @@ class ExperimentAgent:
         dataset_summary_path = scanner.save_dataset_summary(
             target_dir,
             max_csv_files=max_csv_files,
+            max_listed_files=self.settings.dataset_scanned_files_limit,
         )
         dataset_summary = json.loads(dataset_summary_path.read_text(encoding="utf-8"))
 
@@ -695,16 +715,36 @@ class ExperimentAgent:
         )
 
     def _build_plan_with_llm(self, context: dict[str, Any]) -> Optional[dict[str, Any]]:
-        """调用 LLM 生成复现计划。"""
+        """调用 LLM 生成复现计划（自动压缩上下文，避免 prompt 过大）。"""
         template = self.settings.load_prompt(self.PROMPT_FILE)
+        llm_context = self._compact_context_for_llm(context)
         prompt = (
-            template.replace("{paper_summary}", json.dumps(context["paper_summary"], ensure_ascii=False, indent=2))
-            .replace("{repo_analysis}", json.dumps(context["repo_analysis"], ensure_ascii=False, indent=2))
-            .replace("{consistency_report}", json.dumps(context["consistency_report"], ensure_ascii=False, indent=2))
-            .replace("{dataset_summary}", json.dumps(context["dataset_summary"], ensure_ascii=False, indent=2))
+            template.replace("{paper_summary}", build_llm_json_block(llm_context["paper_summary"]))
+            .replace("{repo_analysis}", build_llm_json_block(llm_context["repo_analysis"]))
+            .replace("{consistency_report}", build_llm_json_block(llm_context["consistency_report"]))
+            .replace("{dataset_summary}", build_llm_json_block(llm_context["dataset_summary"]))
+        )
+        prompt = truncate_prompt_text(prompt, self.settings.llm_max_prompt_chars)
+        log_phase(
+            "Generate Experiment Plan",
+            "RUNNING",
+            f"LLM prompt_chars={len(prompt)} max={self.settings.llm_max_prompt_chars}",
         )
         response = self._invoke_llm(prompt)
         return self._parse_llm_json(response)
+
+    def _compact_context_for_llm(self, context: dict[str, Any]) -> dict[str, Any]:
+        """为 LLM 构造压缩版上下文，完整 JSON 仍保留在 outputs/ 供人工查看。"""
+        listed_limit = self.settings.dataset_scanned_files_limit
+        return {
+            "paper_summary": compact_paper_summary_for_llm(context["paper_summary"]),
+            "repo_analysis": compact_repo_analysis_for_llm(context["repo_analysis"]),
+            "consistency_report": context["consistency_report"],
+            "dataset_summary": compact_dataset_summary_for_llm(
+                context["dataset_summary"],
+                max_scanned_files=listed_limit,
+            ),
+        }
 
     def _normalize_experiment_plan(
         self,

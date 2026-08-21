@@ -131,6 +131,13 @@ class Settings:
     max_tokens: int = field(default_factory=lambda: _env_int("MAX_TOKENS", 8192))
     temperature: float = field(default_factory=lambda: _env_float("TEMPERATURE", 0.2))
     request_timeout: int = field(default_factory=lambda: _env_int("REQUEST_TIMEOUT", 120))
+    llm_max_prompt_chars: int = field(
+        default_factory=lambda: _env_int("LLM_MAX_PROMPT_CHARS", 60000)
+    )
+    llm_retry_count: int = field(default_factory=lambda: _env_int("LLM_RETRY_COUNT", 2))
+    dataset_scanned_files_limit: int = field(
+        default_factory=lambda: _env_int("DATASET_SCANNED_FILES_LIMIT", 50)
+    )
 
     llm_model: str = field(default_factory=lambda: _env_str("LLM_MODEL"))
 
@@ -165,8 +172,17 @@ class Settings:
             "max_tokens": self.max_tokens,
             "temperature": self.temperature,
             "request_timeout": self.request_timeout,
+            "llm_max_prompt_chars": self.llm_max_prompt_chars,
+            "llm_retry_count": self.llm_retry_count,
+            "dataset_scanned_files_limit": self.dataset_scanned_files_limit,
             "has_llm_credentials": self.has_llm_credentials(),
         }
+
+    def effective_max_tokens(self) -> int:
+        """推理模型需要更大的输出 token 预算，避免 content 为空。"""
+        if "reasoner" in self.model_name.lower():
+            return max(self.max_tokens, 16384)
+        return self.max_tokens
 
     def ensure_output_dirs(self) -> None:
         """确保所有输出目录存在。"""
